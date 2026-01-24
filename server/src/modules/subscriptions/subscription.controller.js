@@ -1,25 +1,32 @@
 import { SubscriptionService } from "./subscription.service.js";
-import { subscriptionPlans } from "../../config/subscriptionPlans.js";
+import { getAllPlans } from "../../config/subscriptionPlans.js";
 
 export class SubscriptionController {
   static async getPlans(req, res) {
-    try {
-      res.json({ plans: Object.values(subscriptionPlans) });
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
+    res.json({ plans: getAllPlans() });
   }
 
   static async getMySubscription(req, res) {
-    try {
-      const adminId = req.user.id; // From auth middleware
-      const subscription =
-        await SubscriptionService.getActiveSubscription(adminId);
-      res.json({ subscription });
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
-  }
+    const ownerId = req.user.id;
 
-  // Other methods for creating subscription via Razorpay will be in payments module
+    const subscription =
+      await SubscriptionService.getActiveSubscription(ownerId);
+
+    if (!subscription) {
+      return res.json({ subscription: null });
+    }
+
+    const plan = await SubscriptionService.getMyPlan(ownerId);
+
+    res.json({
+      subscription: {
+        id: subscription._id,
+        planKey: subscription.planKey,
+        status: subscription.status,
+        startDate: subscription.startDate,
+        endDate: subscription.endDate,
+        plan,
+      },
+    });
+  }
 }

@@ -1,64 +1,91 @@
 import { Subscription } from "./subscription.model.js";
-import { subscriptionPlans } from "../../config/subscriptionPlans.js";
+import { getPlanByKey } from "../../config/subscriptionPlans.js";
+import { Restaurant } from "../restaurant/restaurant.model.js";
+import { Staff } from "../staff/staff.model.js";
 
 export class SubscriptionService {
-  static async createSubscription(adminId, planName, razorpayOrderId) {
-    const plan = subscriptionPlans[planName];
-    if (!plan) throw new Error("Invalid plan");
+  /* -------------------------------------------------- */
+  /* CREATE (AFTER PAYMENT VERIFIED)                    */
+  /* -------------------------------------------------- */
 
-    const endDate = new Date();
-    endDate.setFullYear(endDate.getFullYear() + 1); // 1 year subscription
+  static async createSubscription({
+    ownerId,
+    planKey,
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+    durationInMonths = 1,
+  }) {
+    const plan = getPlanByKey(planKey);
+    if (!plan) throw new Error("INVALID_PLAN");
 
-    const subscription = new Subscription({
-      adminId,
-      planName,
-      price: plan.price,
-      maxStaff: plan.maxStaff,
-      multiBranch: plan.multiBranch,
+    const startDate = new Date();
+    const endDate = new Date(startDate);
+    endDate.setMonth(endDate.getMonth() + durationInMonths);
+
+    return Subscription.create({
+      ownerId,
+      planKey: plan.key,
       razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+      startDate,
       endDate,
+      status: "active",
     });
-
-    await subscription.save();
-    return subscription;
   }
 
-  static async activateSubscription(razorpayOrderId, razorpayPaymentId) {
-    const subscription = await Subscription.findOneAndUpdate(
-      { razorpayOrderId },
-      { status: "active", razorpayPaymentId },
-      { new: true },
-    );
-    if (!subscription) throw new Error("Subscription not found");
-    return subscription;
-  }
+  /* -------------------------------------------------- */
+  /* READ                                               */
+  /* -------------------------------------------------- */
 
-  static async getActiveSubscription(adminId) {
-    return await Subscription.findOne({
-      adminId,
+  static async getActiveSubscription(ownerId) {
+    return Subscription.findOne({
+      ownerId,
       status: "active",
       endDate: { $gt: new Date() },
     });
   }
 
-  static async getCurrentStaffCount(adminId) {
-    const { User } = await import("../users/user.model.js");
-    const { Staff } = await import("../staff/staff.model.js");
-
-    const user = await User.findById(adminId);
-    if (!user || !user.restaurantId) return 0;
-
-    return await Staff.countDocuments({
-      restaurantId: user.restaurantId,
-      isActive: true,
-    });
+  static async getMyPlan(ownerId) {
+    const sub = await this.getActiveSubscription(ownerId);
+    if (!sub) return null;
+    return getPlanByKey(sub.planKey);
   }
 
-  static async canCreateStaff(adminId) {
-    const subscription = await this.getActiveSubscription(adminId);
+  /* -------------------------------------------------- */
+  /* STAFF LIMIT CHECK                                  */
+  /* -------------------------------------------------- */
+
+  static async canCreateStaff(ownerId) {
+    const subscription = await this.getActiveSubscription(ownerId);
     if (!subscription) return false;
 
-    const currentStaff = await this.getCurrentStaffCount(adminId);
-    return currentStaff < subscription.maxStaff;
+    const plan = getPlanByKey(subscription.planKey);
+    if (!plan) return false;
+
+    const restaurant = await Restaurant.findOne({ ownerId });
+    if (!restaurant) return false;
+
+    const staffCount = await Staff.countDocuments({
+      restaurantId: restaurant._id,
+      isActive: true,
+    });
+
+    return staffCount < plan.maxStaff;
+  }
+
+  /* -------------------------------------------------- */
+  /* BRANCH LIMIT CHECK                                 */
+  /* -------------------------------------------------- */
+
+  static async canCreateBranch(ownerId) {
+    const subscription = await this.getActiveSubscription(ownerId);
+    if (!subscription) return false;
+
+    const plan = getPlanByKey(subscription.planKey);
+    if (!plan || !plan.multiBranch) return false;
+
+    return true;
   }
 }

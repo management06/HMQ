@@ -2,16 +2,29 @@ import mongoose from "mongoose";
 
 const staffSchema = new mongoose.Schema(
   {
-    staffId: { type: String, unique: true },
+    staffId: {
+      type: String,
+      required: true,
+      unique: true,
+      index: true,
+    },
+
     name: { type: String, required: true },
     email: { type: String, required: true },
 
-    password: String,
-    role: { type: String, default: "staff" },
+    password: { type: String, required: true },
+
+    role: {
+      type: String,
+      default: "staff",
+      immutable: true,
+    },
 
     restaurantId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Restaurant",
+      required: true,
+      index: true,
     },
 
     branchId: {
@@ -19,7 +32,10 @@ const staffSchema = new mongoose.Schema(
       ref: "Branch",
     },
 
-    isActive: { type: Boolean, default: true },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
   },
   { timestamps: true },
 );

@@ -1,58 +1,88 @@
-export const subscriptionPlans = {
-  basic: {
+/* ------------------------------------------------------------------ */
+/* SUBSCRIPTION PLANS – SINGLE SOURCE OF TRUTH                         */
+/* ------------------------------------------------------------------ */
+
+export const SUBSCRIPTION_PLANS = Object.freeze({
+  BASIC: {
+    key: "basic",
     name: "Basic",
-    price: 500, // ₹
+    price: 500, // INR
     maxStaff: 4,
     multiBranch: false,
-    features: ["Single Restaurant", "Up to 4 Staff", "QR Ordering"],
+    maxBranches: 1,
+    features: Object.freeze([
+      "Single Restaurant",
+      "Up to 4 Staff",
+      "QR Ordering",
+    ]),
   },
-  standard: {
+
+  STANDARD: {
+    key: "standard",
     name: "Standard",
-    price: 800, // ₹
+    price: 800, // INR
     maxStaff: 8,
     multiBranch: false,
-    features: [
+    maxBranches: 1,
+    features: Object.freeze([
       "Single Restaurant",
       "Up to 8 Staff",
       "QR Ordering",
       "Basic Analytics",
-    ],
+    ]),
   },
-  premium: {
+
+  PREMIUM: {
+    key: "premium",
     name: "Premium",
-    price: 1800, // ₹
+    price: 1800, // INR
     maxStaff: 20,
     multiBranch: true,
-    features: [
+    maxBranches: 5,
+    features: Object.freeze([
       "Multi-Branch Support",
       "Up to 20 Staff",
       "QR Ordering",
       "Advanced Analytics",
       "Priority Support",
-    ],
+    ]),
   },
-  enterprise: {
+
+  ENTERPRISE: {
+    key: "enterprise",
     name: "Enterprise",
-    price: 5000, // ₹
+    price: 5000, // INR
     maxStaff: 100,
     multiBranch: true,
-    features: [
+    maxBranches: Infinity,
+    features: Object.freeze([
       "Unlimited Branches",
       "Up to 100 Staff",
       "QR Ordering",
       "Full Analytics",
       "Dedicated Support",
-    ],
+    ]),
   },
+});
+
+/* ------------------------------------------------------------------ */
+/* HELPERS (SAFE & EXPLICIT)                                           */
+/* ------------------------------------------------------------------ */
+
+export const getPlanByKey = (key) => {
+  if (!key) return null;
+  return SUBSCRIPTION_PLANS[key.toUpperCase()] || null;
 };
 
 export const getPlanByPrice = (price) => {
+  if (typeof price !== "number") return null;
   return (
-    Object.values(subscriptionPlans).find((plan) => plan.price === price) ||
-    null
+    Object.values(SUBSCRIPTION_PLANS).find(
+      (plan) => plan.price === price,
+    ) || null
   );
 };
 
-export const getPlanByName = (name) => {
-  return subscriptionPlans[name.toLowerCase()] || null;
+export const getAllPlans = () => {
+  return Object.values(SUBSCRIPTION_PLANS);
 };

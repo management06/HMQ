@@ -1,71 +1,123 @@
 import bcrypt from "bcrypt";
 import { Staff } from "./staff.model.js";
-import { SubscriptionService } from "../subscriptions/subscription.service.js";
+import { Subscription } from "../subscriptions/subscription.model.js";
+import { Restaurant } from "../restaurant/restaurant.model.js";
+import { getPlanByKey } from "../../config/subscriptionPlans.js";
 
 export class StaffService {
-  static async createStaff(adminId, staffData) {
-    const { name, email, staffId, password } = staffData;
+  /* -------------------------------------------------- */
+  /* CREATE STAFF                                      */
+  /* -------------------------------------------------- */
 
-    // Check if admin can create staff
-    const canCreate = await SubscriptionService.canCreateStaff(adminId);
-    if (!canCreate) throw new Error("Subscription limit reached");
+  static async createStaff(ownerId, staffData) {
+    const { name, email, staffId, password, branchId } = staffData;
 
-    // Check if staffId is unique
-    const existing = await Staff.findOne({ staffId });
-    if (existing) throw new Error("StaffId already exists");
+    // 1. Active subscription
+    const subscription = await Subscription.findOne({
+      ownerId,
+      status: "active",
+    });
+    if (!subscription) throw new Error("SUBSCRIPTION_REQUIRED");
 
-    // Check if email is unique
-    const existingEmail = await Staff.findOne({ email });
-    if (existingEmail) throw new Error("Email already exists");
+    // 2. Resolve plan
+    const plan = getPlanByKey(subscription.plan);
+    if (!plan) throw new Error("INVALID_SUBSCRIPTION_PLAN");
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // 3. Get restaurant
+    const restaurant = await Restaurant.findOne({ ownerId });
+    if (!restaurant) throw new Error("RESTAURANT_NOT_FOUND");
 
-    const staff = new Staff({
-      name,
-      email,
-      staffId,
-      password: hashedPassword,
-      role: "staff",
+    // 4. Staff count (scoped)
+    const staffCount = await Staff.countDocuments({
+      restaurantId: restaurant._id,
       isActive: true,
     });
 
-    await staff.save();
+    if (staffCount >= plan.maxStaff) {
+      throw new Error("STAFF_LIMIT_REACHED");
+    }
+
+    // 5. Uniqueness checks
+    if (await Staff.findOne({ staffId })) {
+      throw new Error("STAFF_ID_ALREADY_EXISTS");
+    }
+
+    if (await Staff.findOne({ email })) {
+      throw new Error("EMAIL_ALREADY_EXISTS");
+    }
+
+    // 6. Create staff
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const staff = await Staff.create({
+      staffId,
+      name,
+      email,
+      password: hashedPassword,
+      restaurantId: restaurant._id,
+      branchId,
+      isActive: true,
+    });
+
     return staff;
   }
 
-  static async getStaffById(staffId) {
-    return await Staff.findOne({ staffId });
-  }
+  /* -------------------------------------------------- */
+  /* READ                                               */
+  /* -------------------------------------------------- */
 
-  static async getAllStaff(adminId) {
-    // For now, return all staff (in a real app, filter by admin's restaurant)
-    return await Staff.find({}).select("-password");
-  }
+  static async getStaffById(ownerId, staffId) {
+    const restaurant = await Restaurant.findOne({ ownerId });
+    if (!restaurant) return null;
 
-  static async updateStaff(staffId, updates) {
-    return await Staff.findOneAndUpdate({ staffId }, updates, {
-      new: true,
+    return Staff.findOne({
+      staffId,
+      restaurantId: restaurant._id,
     }).select("-password");
   }
 
-  static async toggleStaffStatus(staffId, isActive) {
-    return await Staff.findOneAndUpdate(
-      { staffId },
+  static async getAllStaff(ownerId) {
+    const restaurant = await Restaurant.findOne({ ownerId });
+    if (!restaurant) return [];
+
+    return Staff.find({
+      restaurantId: restaurant._id,
+    }).select("-password");
+  }
+
+  /* -------------------------------------------------- */
+  /* UPDATE                                             */
+  /* -------------------------------------------------- */
+
+  static async updateStaff(ownerId, staffId, updates) {
+    const restaurant = await Restaurant.findOne({ ownerId });
+    if (!restaurant) return null;
+
+    return Staff.findOneAndUpdate(
+      { staffId, restaurantId: restaurant._id },
+      updates,
+      { new: true },
+    ).select("-password");
+  }
+
+  static async toggleStaffStatus(ownerId, staffId, isActive) {
+    const restaurant = await Restaurant.findOne({ ownerId });
+    if (!restaurant) return null;
+
+    return Staff.findOneAndUpdate(
+      { staffId, restaurantId: restaurant._id },
       { isActive },
       { new: true },
     ).select("-password");
   }
 
-  static async deleteStaff(staffId) {
-    return await Staff.findOneAndDelete({ staffId });
-  }
+  static async deleteStaff(ownerId, staffId) {
+    const restaurant = await Restaurant.findOne({ ownerId });
+    if (!restaurant) return null;
 
-  static async deactivateStaff(staffId) {
-    return await Staff.findOneAndUpdate(
-      { staffId },
-      { isActive: false },
-      { new: true },
-    ).select("-password");
+    return Staff.findOneAndDelete({
+      staffId,
+      restaurantId: restaurant._id,
+    });
   }
 }

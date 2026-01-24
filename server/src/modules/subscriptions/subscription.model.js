@@ -2,50 +2,43 @@ import mongoose from "mongoose";
 
 const subscriptionSchema = new mongoose.Schema(
   {
-    adminId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
-    planName: {
+    ownerId: {
       type: String,
       required: true,
+      index: true,
+    },
+
+    planKey: {
+      type: String,
       enum: ["basic", "standard", "premium", "enterprise"],
-    },
-    price: {
-      type: Number,
       required: true,
     },
-    maxStaff: {
-      type: Number,
-      required: true,
-    },
-    multiBranch: {
-      type: Boolean,
-      required: true,
-    },
-    razorpayOrderId: {
-      type: String,
-      required: true,
-    },
-    razorpayPaymentId: {
-      type: String,
-    },
+
     status: {
       type: String,
-      enum: ["pending", "active", "expired", "cancelled"],
-      default: "pending",
+      enum: ["active", "expired", "cancelled"],
+      default: "active",
+      index: true,
     },
+
+    razorpayOrderId: String,
+    razorpayPaymentId: String,
+    razorpaySignature: String,
+
     startDate: {
       type: Date,
-      default: Date.now,
+      required: true,
     },
+
     endDate: {
       type: Date,
-      required: true, // 1 year or something
+      required: true,
     },
   },
   { timestamps: true },
 );
 
-export const Subscription = mongoose.model("Subscription", subscriptionSchema);
+export const Subscription = mongoose.model(
+  "Subscription",
+  subscriptionSchema,
+);

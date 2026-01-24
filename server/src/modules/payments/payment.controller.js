@@ -1,6 +1,6 @@
 import { razorpay } from "../../config/razorpay.js";
 import { SubscriptionService } from "../subscriptions/subscription.service.js";
-import { subscriptionPlans } from "../../config/subscriptionPlans.js";
+import { SUBSCRIPTION_PLANS } from "../../config/subscriptionPlans.js";
 
 export class PaymentController {
   static async createSubscriptionOrder(req, res) {
@@ -8,7 +8,7 @@ export class PaymentController {
       const { planName } = req.body;
       const adminId = req.user.id;
 
-      const plan = subscriptionPlans[planName];
+      const plan = SUBSCRIPTION_PLANS[planName];
       if (!plan) return res.status(400).json({ error: "Invalid plan" });
 
       const options = {

@@ -4,21 +4,26 @@ import { auth } from "../../config/betterauth.js";
 
 const router = express.Router();
 
-// Middleware to check auth
-const requireAuth = async (req, res, next) => {
+const requireOwner = async (req, res, next) => {
   try {
-    const session = await auth.api.getSession({ headers: req.headers });
-    if (!session) {
-      return res.status(401).json({ error: "Unauthorized" });
+    const session = await auth.api.getSession({
+      headers: req.headers,
+    });
+
+    if (!session || session.user.role !== "restaurant_owner") {
+      return res.status(403).json({
+        error: "Restaurant owner access required",
+      });
     }
+
     req.user = session.user;
     next();
-  } catch (error) {
+  } catch {
     res.status(401).json({ error: "Unauthorized" });
   }
 };
 
 router.get("/plans", SubscriptionController.getPlans);
-router.get("/my", requireAuth, SubscriptionController.getMySubscription);
+router.get("/my", requireOwner, SubscriptionController.getMySubscription);
 
 export default router;
