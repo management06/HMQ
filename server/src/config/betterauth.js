@@ -24,7 +24,7 @@ export const auth = betterAuth({
   basePath: "/api/auth",
   secret: env.BETTER_AUTH_SECRET,
 
-  trustedOrigins: ["http://localhost:5173"],
+  trustedOrigins: ["http://localhost:3000"],
 
   database: mongodbAdapter(db),
 
@@ -47,7 +47,7 @@ export const auth = betterAuth({
     // You can modify the URL if needed (frontend redirect)
     const clientUrl = new URL(url);
     clientUrl.protocol = "http:";
-    clientUrl.host = "localhost:5173"; // frontend
+    clientUrl.host = "localhost:3000"; // frontend
     clientUrl.pathname = "/verify-email"; // optional page
 
     console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -130,6 +130,18 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", {
           message: "Please verify your email",
         });
+      }
+    },
+
+    // Persist client IP when a session is created
+    async afterSignIn({ session, request, context }) {
+      const ip = request?.headers.get("x-forwarded-for") || request?.socket?.remoteAddress || "";
+      if (session && ip) {
+        try {
+          await context.internalAdapter.updateSession(session.id, { ipAddress: ip });
+        } catch (err) {
+          console.error("Failed to persist session IP:", err);
+        }
       }
     },
   },
